@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แบบทดสอบก่อนเรียน</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="hero"><h1>แบบทดสอบก่อนเข้าเรียน</h1><p id="course"></p></header>
+  <div class="cards" id="list"><p>กำลังโหลด…</p></div>
+</div>
+<script src="config.js"></script>
+<script>
+document.getElementById("course").textContent = (window.QUIZ_CONFIG || {}).courseName || "";
+fetch("quizzes/index.json").then(r => r.json()).then(list => {
+  const box = document.getElementById("list"); box.textContent = "";
+  list.forEach(q => {
+    const a = document.createElement("a"); a.className = "card"; a.href = "quiz.html?q=" + encodeURIComponent(q.id);
+    const h = document.createElement("h3"); h.textContent = q.title; a.appendChild(h);
+    if (q.subtitle) { const p = document.createElement("p"); p.textContent = q.subtitle; a.appendChild(p); }
+    box.appendChild(a);
+  });
+}).catch(() => { document.getElementById("list").textContent = "โหลดรายการไม่สำเร็จ (ถ้าเปิดไฟล์โดยตรงจากเครื่อง ให้รันเซิร์ฟเวอร์ในเครื่องตาม README)"; });
+</script>
+</body>
+</html>

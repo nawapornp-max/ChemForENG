@@ -1,0 +1,15 @@
+name: ตรวจแบบทดสอบ
+on:
+  push:
+    paths: ["quizzes/**", "tools/**"]
+  pull_request:
+    paths: ["quizzes/**", "tools/**"]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/validate.js
