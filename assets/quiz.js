@@ -5,8 +5,38 @@
   const $app = document.getElementById("app");
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  // ตัดช่องว่าง เครื่องหมาย และตัวพิมพ์เล็ก/ใหญ่ก่อนเทียบคำตอบ
+  // ตัดช่องว่าง เครื่องหมาย และตัวพิมพ์เล็ก/ใหญ่ก่อนเทียบคำตอบที่เป็นข้อความ
   const norm = s => (s || "").toLowerCase().replace(/[\s\-–.…_,()]/g, "").replace(/ํา/g, "ำ");
+
+  // เขียนข้อความที่มีตัวห้อย/ตัวยกแบบ H_{2}O หรือ NH_{4}^{+}
+  function appendRich(parent, str) {
+    const re = /([_^])\{([^}]*)\}/g; let last = 0, m;
+    while ((m = re.exec(str))) {
+      if (m.index > last) parent.append(document.createTextNode(str.slice(last, m.index)));
+      parent.append(el(m[1] === "_" ? "sub" : "sup", "", m[2]));
+      last = re.lastIndex;
+    }
+    if (last < str.length) parent.append(document.createTextNode(str.slice(last)));
+  }
+
+  // แปลงคำตอบที่พิมพ์มาเป็นตัวเลข รองรับ −3, 6.02x10^23, 6.02e23, 10^23
+  function parseNum(raw) {
+    if (raw == null) return NaN;
+    let s = String(raw).trim().toLowerCase()
+      .replace(/[\u2212\u2013\u2014]/g, "-")
+      .replace(/[×✕✖*]/g, "x").replace(/\s+/g, "").replace(/,/g, "")
+      .replace(/อะตอม|โมเลกุล|กรัม|โมล|g$/g, "");
+    const sup = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-", "⁺": "+" };
+    s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]/g, c => sup[c]);
+    let m = s.match(/^([+-]?\d*\.?\d+)x10\^?\(?([+-]?\d+)\)?$/);
+    if (m) return parseFloat(m[1]) * Math.pow(10, parseInt(m[2], 10));
+    m = s.match(/^([+-]?\d*\.?\d+)e([+-]?\d+)$/);
+    if (m) return parseFloat(m[1]) * Math.pow(10, parseInt(m[2], 10));
+    m = s.match(/^10\^?\(?([+-]?\d+)\)?$/);
+    if (m) return Math.pow(10, parseInt(m[1], 10));
+    if (/^[+-]?\d*\.?\d+$/.test(s)) return parseFloat(s);
+    return NaN;
+  }
 
   const id = new URLSearchParams(location.search).get("q");
   if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) { $app.textContent = "ไม่พบแบบทดสอบ — กลับไปเลือกจากหน้าแรก"; return; }
@@ -38,12 +68,12 @@
     const total = quiz.sections.reduce((n, s) => n + s.questions.length, 0);
     const note = el("div", "note");
     note.append(el("b", "", "คำชี้แจง: "));
-    note.append(document.createTextNode((quiz.instructions || "") + " เมื่อกรอกเสร็จแล้วกด “ส่งคำตอบ”" + (sheetOn ? " ระบบจะส่งคำตอบให้ผู้สอนโดยอัตโนมัติ" : "")));
+    appendRich(note, (quiz.instructions || "") + " เมื่อกรอกเสร็จแล้วกด “ส่งคำตอบ”" + (sheetOn ? " ระบบจะส่งคำตอบให้ผู้สอนโดยอัตโนมัติ" : ""));
     $app.appendChild(note);
 
     let n = 0;
     quiz.sections.forEach(sec => {
-      $app.appendChild(el("h2", "", sec.title));
+      if (sec.title) $app.appendChild(el("h2", "", sec.title));
       sec.questions.forEach(q => { n++; const r = build(q, n); rows.push(r); $app.appendChild(r.d); });
     });
 
@@ -54,29 +84,38 @@
     bar.append(bSend, bReset, bPrint); $app.appendChild(bar);
     $app.appendChild(el("p", "small noprint", "หมายเหตุ: แบบทดสอบนี้ใช้สำรวจความเข้าใจก่อนเข้าเรียน" + (sheetOn ? " ข้อมูลที่ส่งมีเพียงชื่อ รหัสนักศึกษา Sec และคำตอบของคุณ" : "") + " ผู้สอนจะเฉลยและอธิบายในคาบเรียน"));
 
+    function textInput(i, j, wide) {
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.className = wide ? "b wide" : "b"; inp.autocomplete = "off"; inp.spellcheck = false;
+      inp.setAttribute("aria-label", "คำตอบข้อ " + i + (j ? " ช่องที่ " + j : ""));
+      return inp;
+    }
+
     function build(q, i) {
       const d = el("div", "q"), num = el("div", "n", i), t = el("div", "t");
       const inputs = [];
+      if (q.tag) t.append(el("div", "tag", q.tag));
       if (q.type === "choice") {
-        t.append(el("div", "", q.text));
+        const stem = el("div"); appendRich(stem, q.text); t.append(stem);
         const ul = el("ul", "opts");
         q.options.forEach((o, k) => {
           const li = el("li"), lab = el("label"), rb = document.createElement("input");
           rb.type = "radio"; rb.name = "q" + i; rb.value = k;
-          lab.append(rb, document.createTextNode(o)); li.append(lab); ul.append(li); inputs.push(rb);
+          lab.append(rb); appendRich(lab, o); li.append(lab); ul.append(li); inputs.push(rb);
         });
         t.append(ul);
       } else {
-        const parts = q.text.split("{}");
+        const numeric = q.type === "num" || q.type === "ox" || q.type === "sci";
+        const body = el("div");
+        const parts = (q.text.indexOf("{}") >= 0 ? q.text : q.text + " {}").split("{}");
         parts.forEach((p, j) => {
-          t.append(document.createTextNode(p));
-          if (j < parts.length - 1) {
-            const inp = document.createElement("input");
-            inp.type = "text"; inp.className = "b"; inp.autocomplete = "off"; inp.spellcheck = false;
-            inp.setAttribute("aria-label", "ข้อ " + i + " ช่องที่ " + (j + 1)); inputs.push(inp); t.append(inp);
-          }
+          appendRich(body, p);
+          if (j < parts.length - 1) { const inp = textInput(i, parts.length > 2 ? j + 1 : 0, numeric); inputs.push(inp); body.append(inp); }
         });
+        if (q.unit) appendRich(body, " " + q.unit);
+        t.append(body);
       }
+      if (q.hint) { const h = el("div", "hint"); appendRich(h, "คำแนะนำ: " + q.hint); t.append(h); }
       d.append(num, t);
       return { q, d, inputs };
     }
@@ -87,6 +126,18 @@
       if (q.type === "choice") {
         const sel = r.inputs.findIndex(x => x.checked);
         return { flags: [sel === q.answer], answers: [sel >= 0 ? q.options[sel] : ""], blank: sel < 0 };
+      }
+      if (q.type === "num" || q.type === "ox" || q.type === "sci") {
+        const raw = r.inputs[0].value.trim(), v = parseNum(raw);
+        let ok = false;
+        if (!isNaN(v)) {
+          if (q.type === "ox") {
+            const t = raw.replace(/[\u2212\u2013\u2014]/g, "-");
+            ok = !(q.answer < 0 && !t.startsWith("-")) && Math.abs(v - q.answer) < 1e-9;
+          } else if (q.type === "sci") ok = Math.abs(v - q.answer) / Math.abs(q.answer) <= (q.rel || 0.01);
+          else ok = Math.abs(v - q.answer) <= (q.tol || 0);
+        }
+        return { flags: [ok], answers: [raw], blank: !raw };
       }
       const raw = r.inputs.map(x => x.value.trim());
       const vals = raw.map(norm);
