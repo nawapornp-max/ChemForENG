@@ -6,6 +6,8 @@
 
 // ต้องตรงกับ token ใน config.js
 var TOKEN = 'ChemForENG';
+// ใช้ตรวจว่า deploy โค้ดเวอร์ชันไหนอยู่ เปิดลิงก์ /exec ในเบราว์เซอร์แล้วดูค่านี้
+var VERSION = 'sec-v2';
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -38,7 +40,7 @@ function doPost(e) {
       row.push(safe_((it.answers || []).join(' | ')), it.correct ? 1 : 0);
     });
     sh.appendRow(row);
-    return out_({ ok: true });
+    return out_({ ok: true, version: VERSION });
   } catch (err) {
     return out_({ ok: false, error: String(err) });
   } finally {
@@ -47,7 +49,7 @@ function doPost(e) {
 }
 
 // เปิดลิงก์ /exec ในเบราว์เซอร์เพื่อทดสอบว่า deploy แล้ว
-function doGet() { return out_({ ok: true, message: 'พร้อมรับคำตอบ' }); }
+function doGet() { return out_({ ok: true, version: VERSION, message: 'พร้อมรับคำตอบ' }); }
 
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
