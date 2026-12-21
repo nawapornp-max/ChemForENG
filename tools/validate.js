@@ -30,7 +30,9 @@ files.forEach(f => {
     } else if (x.type === "fill") {
       const blanks = (x.text || "").split("{}").length - 1;
       if (blanks < 1) err(f, w + ": text ต้องมี {} อย่างน้อย 1 ช่อง");
-      if (!Array.isArray(x.answers) || x.answers.length !== blanks) err(f, w + ": มี {} " + blanks + " ช่อง แต่ answers มี " + (x.answers ? x.answers.length : 0) + " ชุด");
+      if (!Array.isArray(x.answers)) err(f, w + ": ไม่มี answers");
+      else if (x.anyOrder ? x.answers.length < blanks : x.answers.length !== blanks)
+        err(f, w + ": มี {} " + blanks + " ช่อง แต่ answers มี " + x.answers.length + " ชุด" + (x.anyOrder ? " (anyOrder ต้องมีไม่น้อยกว่าจำนวนช่อง)" : ""));
       else x.answers.forEach((a, k) => { if (!Array.isArray(a) || !a.length || a.some(v => typeof v !== "string" || !v.trim())) err(f, w + ": answers ช่องที่ " + (k + 1) + " ต้องเป็นรายการคำตอบที่ยอมรับ (ข้อความไม่ว่าง)"); });
     } else err(f, w + ": type ต้องเป็น 'fill' หรือ 'choice'");
   }));

@@ -93,9 +93,15 @@
       const acc = q.answers.map(l => l.map(norm));
       let flags;
       if (q.anyOrder) {
-        const pool = acc.flat();
-        flags = vals.map(v => !!v && pool.includes(v));
-        if (flags.every(Boolean) && new Set(vals).size < vals.length) flags = flags.map((f, k) => k === 0); // กรอกคำเดียวกันซ้ำไม่ได้
+        // สลับลำดับได้ และมีตัวเลือกคำตอบมากกว่าจำนวนช่องได้ (เช่น เลือกมา 3 จาก 5)
+        // คำตอบกลุ่มเดียวกันใช้ได้ครั้งเดียว กรอกซ้ำความหมายเดิมจึงไม่ได้คะแนนช่องที่สอง
+        const used = acc.map(() => false);
+        flags = vals.map(v => {
+          if (!v) return false;
+          const g = acc.findIndex((grp, k) => !used[k] && grp.includes(v));
+          if (g < 0) return false;
+          used[g] = true; return true;
+        });
       } else flags = vals.map((v, k) => !!v && acc[k].includes(v));
       return { flags, answers: raw, blank: raw.some(v => !v) };
     }
