@@ -49,6 +49,7 @@
     document.title = quiz.title;
     const pass = quiz.passScore || 0;
     const sheetOn = !!CFG.sheetUrl;
+    const showResult = !!quiz.showResult;   // true = แสดงคะแนนและเฉลยให้ผู้เรียนหลังส่งคำตอบ
     const session = Math.random().toString(36).slice(2, 10);
     let attempt = 0;
     const rows = [];
@@ -68,7 +69,7 @@
     const total = quiz.sections.reduce((n, s) => n + s.questions.length, 0);
     const note = el("div", "note");
     note.append(el("b", "", "คำชี้แจง: "));
-    appendRich(note, (quiz.instructions || "") + " เมื่อกรอกเสร็จแล้วกด “ส่งคำตอบ”" + (sheetOn ? " ระบบจะส่งคำตอบให้ผู้สอนโดยอัตโนมัติ" : ""));
+    appendRich(note, quiz.instructions || "");
     $app.appendChild(note);
 
     let n = 0;
@@ -82,7 +83,7 @@
     const bar = el("div", "bar noprint");
     const bSend = el("button", "main", "ส่งคำตอบ"), bReset = el("button", "", "ล้างคำตอบ"), bPrint = el("button", "", "พิมพ์");
     bar.append(bSend, bReset, bPrint); $app.appendChild(bar);
-    $app.appendChild(el("p", "small noprint", "หมายเหตุ: แบบทดสอบนี้ใช้สำรวจความเข้าใจก่อนเข้าเรียน" + (sheetOn ? " ข้อมูลที่ส่งมีเพียงชื่อ รหัสนักศึกษา Sec และคำตอบของคุณ" : "") + " ผู้สอนจะเฉลยและอธิบายในคาบเรียน"));
+    $app.appendChild(el("p", "small noprint", "หมายเหตุ: แบบทดสอบนี้ใช้สำรวจความเข้าใจก่อนเข้าเรียน" + (sheetOn ? " ข้อมูลที่ส่งมีเพียงชื่อ รหัสนักศึกษา Sec และคำตอบของคุณ" : "") + (showResult ? " ระบบจะแสดงคะแนนและเฉลยหลังกดส่งคำตอบ" : " ผู้สอนจะเฉลยและอธิบายในคาบเรียน")));
 
     function textInput(i, j, wide) {
       const inp = document.createElement("input");
@@ -116,8 +117,12 @@
         t.append(body);
       }
       if (q.hint) { const h = el("div", "hint"); appendRich(h, "คำแนะนำ: " + q.hint); t.append(h); }
+      let key = null;
+      if (showResult && (q.key || q.ref)) {
+        key = el("span", "key"); appendRich(key, "เฉลย: " + (q.key || "") + (q.ref ? " · " + q.ref : "")); t.append(key);
+      }
       d.append(num, t);
-      return { q, d, inputs };
+      return { q, d, inputs, key };
     }
 
     // ตรวจคำตอบไว้ส่งให้ผู้สอน ผู้เรียนไม่เห็นผลการตรวจนี้
@@ -176,19 +181,31 @@
         (!name ? $("nm") : !sid ? $("sid") : $("sec")).focus();
         return;
       }
-      let score = 0; const items = [], missing = [];
+      let score = 0; const items = [], missing = [], marks = [];
       rows.forEach((r, i) => {
         const g = grade(r), all = g.flags.length > 0 && g.flags.every(Boolean);
         if (all) score++;
         if (g.blank) missing.push(i + 1);
         items.push({ n: i + 1, answers: g.answers, correct: all });
+        marks.push({ r, g, all });
       });
       if (missing.length && !confirm("ยังไม่ได้กรอกคำตอบข้อ " + missing.join(", ") + "\nต้องการส่งคำตอบเลยหรือไม่")) return;
 
+      if (showResult) {
+        marks.forEach(({ r, g, all }) => {
+          if (r.q.type !== "choice") r.inputs.forEach((x, k) => { x.classList.toggle("ok", !!g.flags[k]); x.classList.toggle("bad", !g.flags[k]); });
+          r.d.classList.toggle("ok", all); r.d.classList.toggle("bad", !all);
+        });
+        document.body.classList.add("showkey");
+      }
+
       result.style.display = "block"; result.textContent = "";
-      result.append(el("div", "score", "ส่งคำตอบแล้ว"));
+      result.append(el("div", "score", showResult ? score + " / " + total + " คะแนน" : "ส่งคำตอบแล้ว"));
       if (name) result.append(el("div", "", name + (sec ? " · Sec " + sec : "")));
-      result.append(el("div", "", "ขอบคุณที่ทำแบบทดสอบก่อนเข้าเรียน ผู้สอนจะเฉลยและอธิบายในคาบเรียน"));
+      if (showResult) {
+        if (pass) result.append(el("div", "", score >= pass ? "ผ่านเกณฑ์ (" + pass + " คะแนนขึ้นไป)" : "ยังไม่ผ่านเกณฑ์ " + pass + " คะแนน ลองทบทวนข้อที่ตอบผิดจากเฉลยใต้โจทย์"));
+        result.append(el("div", "", "ดูเฉลยและวิธีคิดได้ใต้โจทย์แต่ละข้อ"));
+      } else result.append(el("div", "", "ขอบคุณที่ทำแบบทดสอบก่อนเข้าเรียน ผู้สอนจะเฉลยและอธิบายในคาบเรียน"));
       const sync = el("div"); sync.id = "sync"; result.append(sync);
       result.scrollIntoView({ behavior: "smooth", block: "center" });
       attempt++;
@@ -196,7 +213,11 @@
         score, total, passed: pass ? score >= pass : null, review: items.filter(x => !x.correct).map(x => x.n), items });
     };
     bReset.onclick = () => {
-      rows.forEach(r => r.inputs.forEach(x => { if (x.type === "radio") x.checked = false; else x.value = ""; }));
+      rows.forEach(r => {
+        r.inputs.forEach(x => { if (x.type === "radio") x.checked = false; else { x.value = ""; x.classList.remove("ok", "bad"); } });
+        r.d.classList.remove("ok", "bad");
+      });
+      document.body.classList.remove("showkey");
       result.style.display = "none"; window.scrollTo({ top: 0, behavior: "smooth" });
     };
     bPrint.onclick = () => window.print();
