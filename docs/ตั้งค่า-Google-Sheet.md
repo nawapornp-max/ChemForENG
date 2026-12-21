@@ -4,7 +4,7 @@
 
 1. สร้าง Google Sheet ใหม่ (เช่น "ผลแบบทดสอบก่อนเรียน") **อย่าแชร์ให้ใครนอกจากผู้สอน** เพราะมีชื่อและรหัสผู้เรียน
 2. เมนู **ส่วนขยาย (Extensions) > Apps Script**
-3. ลบโค้ดเดิม วางโค้ดจาก `apps-script/Code.gs` แล้วเปลี่ยน `var TOKEN = 'change-me';` เป็นรหัสที่คุณตั้งเอง (เช่น `quiz-2569-abc`) กดบันทึก
+3. ลบโค้ดเดิม วางโค้ดจาก `apps-script/Code.gs` แล้วเปลี่ยน `var TOKEN = 'change-me';` เป็นรหัสที่คุณตั้งเอง (เช่น `ChemForENG`) กดบันทึก
 4. **Deploy > New deployment** ประเภท **Web app**
    - Execute as: **Me**
    - Who has access: **Anyone**

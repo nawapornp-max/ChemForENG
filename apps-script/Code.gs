@@ -5,7 +5,7 @@
  */
 
 // ต้องตรงกับ token ใน config.js
-var TOKEN = 'change-me';
+var TOKEN = 'ChemForENG';
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
