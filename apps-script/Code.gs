@@ -21,7 +21,7 @@ function doPost(e) {
     var items = (d.items || []).slice(0, 200);
 
     if (sh.getLastRow() === 0) {
-      var head = ['เวลา', 'ครั้งที่', 'ชื่อ-นามสกุล', 'รหัสนักศึกษา', 'คะแนน', 'เต็ม', 'ผ่านเกณฑ์', 'ข้อที่ควรทบทวน', 'session'];
+      var head = ['เวลา', 'ครั้งที่', 'ชื่อ-นามสกุล', 'รหัสนักศึกษา', 'Sec', 'คะแนน', 'เต็ม', 'ผ่านเกณฑ์', 'ข้อที่ควรทบทวน', 'session'];
       items.forEach(function (it) { head.push('ข้อ ' + it.n + ' คำตอบ', 'ข้อ ' + it.n + ' ถูก(1/0)'); });
       sh.appendRow(head);
       sh.setFrozenRows(1);
@@ -29,7 +29,7 @@ function doPost(e) {
     }
 
     var row = [
-      new Date(), num_(d.attempt), safe_(d.name), safe_(d.studentId),
+      new Date(), num_(d.attempt), safe_(d.name), safe_(d.studentId), safe_(d.sec),
       num_(d.score), num_(d.total),
       d.passed === null ? '-' : (d.passed ? 'ผ่าน' : 'ยังไม่ผ่าน'),
       (d.review || []).join(', '), safe_(d.session)

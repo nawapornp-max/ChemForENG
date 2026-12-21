@@ -1,4 +1,5 @@
 // ตัวเรนเดอร์แบบทดสอบ: อ่านไฟล์ quizzes/<id>.json แล้วสร้างหน้าให้ ไม่ต้องแก้ไฟล์นี้เมื่อเพิ่มแบบทดสอบใหม่
+// ผู้เรียนจะไม่เห็นคะแนนและเฉลย ระบบตรวจเงียบ ๆ แล้วส่งผลให้ผู้สอนใน Google Sheet เท่านั้น
 (function () {
   const CFG = window.QUIZ_CONFIG || {};
   const $app = document.getElementById("app");
@@ -26,14 +27,18 @@
     const back = el("a", "back noprint", "← แบบทดสอบทั้งหมด"); back.href = "index.html"; $app.appendChild(back);
     const hero = el("header", "hero"); hero.append(el("h1", "", quiz.title)); if (quiz.subtitle) hero.append(el("p", "", quiz.subtitle)); $app.appendChild(hero);
 
+    const req = sheetOn ? " (จำเป็น)" : "";
     const info = el("div", "info");
-    info.innerHTML = '<div><label for="nm">ชื่อ–นามสกุล' + (sheetOn ? " (จำเป็น)" : "") + '</label><input id="nm" type="text"></div><div><label for="sid">รหัสนักศึกษา' + (sheetOn ? " (จำเป็น)" : "") + '</label><input id="sid" type="text"></div>';
+    info.innerHTML =
+      '<div><label for="nm">ชื่อ–นามสกุล' + req + '</label><input id="nm" type="text" autocomplete="name"></div>' +
+      '<div><label for="sid">รหัสนักศึกษา' + req + '</label><input id="sid" type="text" autocomplete="off"></div>' +
+      '<div><label for="sec">Sec' + req + '</label><input id="sec" type="text" autocomplete="off"></div>';
     $app.appendChild(info);
 
     const total = quiz.sections.reduce((n, s) => n + s.questions.length, 0);
     const note = el("div", "note");
     note.append(el("b", "", "คำชี้แจง: "));
-    note.append(document.createTextNode((quiz.instructions || "") + " ทั้งหมด " + total + " ข้อ ข้อละ 1 คะแนน กด “ตรวจคำตอบ” เมื่อทำเสร็จ ระบบจะบอกคะแนนและหน้าสไลด์ที่ควรกลับไปอ่าน" + (sheetOn ? " และบันทึกคำตอบส่งให้ผู้สอนโดยอัตโนมัติ (บันทึกทุกครั้งที่กดตรวจ)" : "")));
+    note.append(document.createTextNode((quiz.instructions || "") + " เมื่อกรอกเสร็จแล้วกด “ส่งคำตอบ”" + (sheetOn ? " ระบบจะส่งคำตอบให้ผู้สอนโดยอัตโนมัติ" : "")));
     $app.appendChild(note);
 
     let n = 0;
@@ -45,9 +50,9 @@
     const result = el("div"); result.id = "result"; result.setAttribute("role", "status"); result.setAttribute("aria-live", "polite"); $app.appendChild(result);
 
     const bar = el("div", "bar noprint");
-    const bCheck = el("button", "main", "ตรวจคำตอบ"), bKey = el("button", "", "แสดง/ซ่อนเฉลย"), bReset = el("button", "", "ล้างคำตอบ"), bPrint = el("button", "", "พิมพ์");
-    bKey.style.display = "none"; bar.append(bCheck, bKey, bReset, bPrint); $app.appendChild(bar);
-    $app.appendChild(el("p", "small noprint", "หมายเหตุ: การตรวจคำตอบทำในเครื่องของผู้ทำเอง" + (sheetOn ? " ข้อมูลที่ส่งไปบันทึกมีเพียงชื่อ รหัส คำตอบ และคะแนน" : "") + " เฉลยฝังอยู่ในไฟล์ จึงเหมาะกับการทบทวนด้วยตนเอง ไม่เหมาะกับข้อสอบที่นับคะแนนจริง เลขหน้าที่แสดงคือเลขหน้าของเอกสารประกอบการเรียน"));
+    const bSend = el("button", "main", "ส่งคำตอบ"), bReset = el("button", "", "ล้างคำตอบ"), bPrint = el("button", "", "พิมพ์");
+    bar.append(bSend, bReset, bPrint); $app.appendChild(bar);
+    $app.appendChild(el("p", "small noprint", "หมายเหตุ: แบบทดสอบนี้ใช้สำรวจความเข้าใจก่อนเข้าเรียน" + (sheetOn ? " ข้อมูลที่ส่งมีเพียงชื่อ รหัสนักศึกษา Sec และคำตอบของคุณ" : "") + " ผู้สอนจะเฉลยและอธิบายในคาบเรียน"));
 
     function build(q, i) {
       const d = el("div", "q"), num = el("div", "n", i), t = el("div", "t");
@@ -72,19 +77,19 @@
           }
         });
       }
-      const fb = el("span", "fb"), key = el("span", "key", "เฉลย: " + (q.key || "") + (q.ref ? " · " + q.ref : ""));
-      t.append(fb, key); d.append(num, t);
-      return { q, d, inputs, fb };
+      d.append(num, t);
+      return { q, d, inputs };
     }
 
-    // คืนค่า {flags: ถูก/ผิดรายช่อง, answers: คำตอบที่ผู้เรียนกรอก}
+    // ตรวจคำตอบไว้ส่งให้ผู้สอน ผู้เรียนไม่เห็นผลการตรวจนี้
     function grade(r) {
       const q = r.q;
       if (q.type === "choice") {
         const sel = r.inputs.findIndex(x => x.checked);
-        return { flags: [sel === q.answer], answers: [sel >= 0 ? q.options[sel] : ""] };
+        return { flags: [sel === q.answer], answers: [sel >= 0 ? q.options[sel] : ""], blank: sel < 0 };
       }
-      const vals = r.inputs.map(x => norm(x.value));
+      const raw = r.inputs.map(x => x.value.trim());
+      const vals = raw.map(norm);
       const acc = q.answers.map(l => l.map(norm));
       let flags;
       if (q.anyOrder) {
@@ -92,51 +97,50 @@
         flags = vals.map(v => !!v && pool.includes(v));
         if (flags.every(Boolean) && new Set(vals).size < vals.length) flags = flags.map((f, k) => k === 0); // กรอกคำเดียวกันซ้ำไม่ได้
       } else flags = vals.map((v, k) => !!v && acc[k].includes(v));
-      return { flags, answers: r.inputs.map(x => x.value.trim()) };
+      return { flags, answers: raw, blank: raw.some(v => !v) };
     }
 
     function setSync(msg, cls) { const e = $("sync"); if (e) { e.textContent = msg; e.className = cls || ""; } }
     async function send(payload) {
-      if (!sheetOn) return;
-      setSync("กำลังบันทึกคำตอบ…");
+      if (!sheetOn) { setSync("หน้านี้ยังไม่ได้ตั้งค่าการส่งคำตอบ กรุณาแจ้งผู้สอน", "warn"); return; }
+      setSync("กำลังส่งคำตอบ…");
       try {
         const r = await fetch(CFG.sheetUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
         const j = await r.json();
-        if (j && j.ok) setSync("บันทึกคำตอบของคุณเรียบร้อยแล้ว (ครั้งที่ " + payload.attempt + ")", "ok");
-        else setSync("บันทึกไม่สำเร็จ: " + ((j && j.error) || "ไม่ทราบสาเหตุ") + " — กดตรวจคำตอบอีกครั้ง หรือแจ้งผู้สอน", "warn");
-      } catch (e) { setSync("ไม่แน่ใจว่าบันทึกสำเร็จหรือไม่ (ตรวจสอบอินเทอร์เน็ต) — กดตรวจคำตอบอีกครั้ง หรือแจ้งผู้สอน", "warn"); }
+        if (j && j.ok) setSync("ส่งคำตอบเรียบร้อยแล้ว (ครั้งที่ " + payload.attempt + ")", "ok");
+        else setSync("ส่งไม่สำเร็จ: " + ((j && j.error) || "ไม่ทราบสาเหตุ") + " — กดส่งคำตอบอีกครั้ง หรือแจ้งผู้สอน", "warn");
+      } catch (e) { setSync("ไม่แน่ใจว่าส่งสำเร็จหรือไม่ (ตรวจสอบอินเทอร์เน็ต) — กดส่งคำตอบอีกครั้ง หรือแจ้งผู้สอน", "warn"); }
     }
 
-    bCheck.onclick = () => {
-      const name = $("nm").value.trim(), sid = $("sid").value.trim();
-      if (sheetOn && (!name || !sid)) { alert("กรุณากรอกชื่อ–นามสกุลและรหัสนักศึกษาก่อนตรวจคำตอบ"); (name ? $("sid") : $("nm")).focus(); return; }
-      let score = 0; const redo = [], items = [];
+    bSend.onclick = () => {
+      const name = $("nm").value.trim(), sid = $("sid").value.trim(), sec = $("sec").value.trim();
+      if (sheetOn && (!name || !sid || !sec)) {
+        alert("กรุณากรอกชื่อ–นามสกุล รหัสนักศึกษา และ Sec ก่อนส่งคำตอบ");
+        (!name ? $("nm") : !sid ? $("sid") : $("sec")).focus();
+        return;
+      }
+      let score = 0; const items = [], missing = [];
       rows.forEach((r, i) => {
         const g = grade(r), all = g.flags.length > 0 && g.flags.every(Boolean);
-        if (r.q.type !== "choice") r.inputs.forEach((x, k) => { x.classList.toggle("ok", !!g.flags[k]); x.classList.toggle("bad", !g.flags[k]); });
-        r.d.classList.toggle("ok", all); r.d.classList.toggle("bad", !all);
-        r.fb.textContent = all ? "" : "ยังไม่ถูก" + (r.q.ref ? " — กลับไปอ่าน " + r.q.ref : "");
-        if (all) score++; else redo.push({ n: i + 1, ref: r.q.ref });
+        if (all) score++;
+        if (g.blank) missing.push(i + 1);
         items.push({ n: i + 1, answers: g.answers, correct: all });
       });
+      if (missing.length && !confirm("ยังไม่ได้กรอกคำตอบข้อ " + missing.join(", ") + "\nต้องการส่งคำตอบเลยหรือไม่")) return;
+
       result.style.display = "block"; result.textContent = "";
-      if (name) result.append(el("div", "", name));
-      result.append(el("div", "score", score + " / " + total + " คะแนน"));
-      if (pass) result.append(el("div", "", score >= pass ? "ผ่านเกณฑ์ว่าอ่านเอกสารมาแล้ว (" + pass + " คะแนนขึ้นไป)" : "ต่ำกว่าเกณฑ์ " + pass + " คะแนน แนะนำให้กลับไปอ่านหัวข้อที่พลาดก่อนเข้าเรียน"));
-      if (redo.length) {
-        result.append(el("div", "", "ข้อที่ควรทบทวน:")); const ul = el("ul");
-        redo.forEach(x => ul.append(el("li", "", "ข้อ " + x.n + (x.ref ? " (" + x.ref + ")" : "")))); result.append(ul);
-      } else result.append(el("div", "", "ถูกครบทุกข้อ"));
+      result.append(el("div", "score", "ส่งคำตอบแล้ว"));
+      if (name) result.append(el("div", "", name + (sec ? " · Sec " + sec : "")));
+      result.append(el("div", "", "ขอบคุณที่ทำแบบทดสอบก่อนเข้าเรียน ผู้สอนจะเฉลยและอธิบายในคาบเรียน"));
       const sync = el("div"); sync.id = "sync"; result.append(sync);
-      bKey.style.display = "inline-block"; result.scrollIntoView({ behavior: "smooth", block: "center" });
+      result.scrollIntoView({ behavior: "smooth", block: "center" });
       attempt++;
-      send({ token: CFG.token, quiz: quiz.id, title: quiz.title, session, attempt, name, studentId: sid,
-        score, total, passed: pass ? score >= pass : null, review: redo.map(x => x.n), items });
+      send({ token: CFG.token, quiz: quiz.id, title: quiz.title, session, attempt, name, studentId: sid, sec,
+        score, total, passed: pass ? score >= pass : null, review: items.filter(x => !x.correct).map(x => x.n), items });
     };
-    bKey.onclick = () => document.body.classList.toggle("showkey");
     bReset.onclick = () => {
-      rows.forEach(r => { r.inputs.forEach(x => { if (x.type === "radio") x.checked = false; else { x.value = ""; x.className = "b"; } }); r.d.className = "q"; r.fb.textContent = ""; });
-      result.style.display = "none"; bKey.style.display = "none"; document.body.classList.remove("showkey"); window.scrollTo({ top: 0, behavior: "smooth" });
+      rows.forEach(r => r.inputs.forEach(x => { if (x.type === "radio") x.checked = false; else x.value = ""; }));
+      result.style.display = "none"; window.scrollTo({ top: 0, behavior: "smooth" });
     };
     bPrint.onclick = () => window.print();
   }
